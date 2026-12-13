@@ -15,6 +15,10 @@ export type AppIdentity = {
   avatarUrl: string | null;
 };
 
+function isUserRole(role: unknown): role is UserRole {
+  return role === "owner" || role === "admin" || role === "cashier";
+}
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = createClient(await cookies());
   const {
@@ -23,11 +27,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (!user) redirect("/login");
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("full_name, business_id, role, avatar_url")
+    .select("full_name, business_id, role, avatar_url, status")
     .eq("id", user.id)
     .single();
+
+  if (profileError || !profile?.business_id || profile.status !== "active" || !isUserRole(profile.role)) {
+    console.error("Perfil no válido para acceder a la aplicación:", profileError?.message ?? "Rol, estado o negocio inválido.");
+    redirect("/login?error=profile_invalid");
+  }
 
   const { data: business } = profile?.business_id
     ? await supabase
@@ -37,16 +46,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         .single()
     : { data: null };
 
-  const rawRole = profile?.role;
-  const role: UserRole = rawRole === "admin" || rawRole === "cashier" || rawRole === "owner" ? rawRole : "owner";
-
   const identity: AppIdentity = {
     userName: profile?.full_name || user.user_metadata?.full_name || user.email || "Usuario",
     businessName: business?.business_name || business?.name || "Tu negocio",
     city: business?.city || "",
     sector: business?.sector || "otro",
     trialStartDate: business?.trial_start_date || new Date().toISOString(),
-    role,
+    role: profile.role,
     userId: user.id,
     avatarUrl: profile?.avatar_url || null,
   };

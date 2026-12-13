@@ -86,6 +86,15 @@ El Radar es una guía, no reemplaza a tu contador.
 
 En **Configuración → Mi perfil**, toca tu foto para cambiarla — se guarda al instante y aparece en el menú de todas tus pantallas.
 
+### Administrar usuarios del negocio (solo dueño)
+
+1. Entra a **Configuración → Equipo del negocio**. Esta sección solo está disponible para el dueño/propietario activo.
+2. Escribe el correo de la persona, agrega su nombre si quieres y elige su rol inicial: **Propietario**, **Administrador** o **Cajero**. Toca **Enviar invitación**.
+3. La persona recibirá un correo de Supabase para aceptar la invitación y confirmar su dirección. Mientras no lo haga, aparecerá como **Invitación pendiente**. Después de confirmar, aparecerá como **Activo**.
+4. Para cambiar un rol, selecciónalo en la fila de esa persona. El cambio se guarda en el servidor; si ocurre un error, la pantalla muestra el motivo.
+
+El negocio debe conservar al menos un propietario activo. Si eres el único propietario activo, no podrás degradar tu propio rol. Los administradores y cajeros no ven los controles de gestión de usuarios. Cada invitación debe usar el correo propio de la persona; no compartas tu contraseña ni una cuenta entre colaboradores.
+
 ## 10. Importar tu Excel
 
 Si ya llevas tus cuentas en Excel, en **Configuración → Importación maestra** puedes subir tu archivo completo. NexoCorp reconoce las hojas de Clientes, Inventario, Ventas, Compras, Fiados, Gastos y más, y las carga directo a tu cuenta.

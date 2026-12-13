@@ -152,45 +152,24 @@ export default function RegistroPage() {
       const { data: authData, error: signUpError } = await supabase.auth.signUp({
         email: form.email.trim(),
         password: form.password,
+        options: {
+          data: {
+            nexocorp_business_signup: true,
+            first_name: form.firstName.trim(),
+            last_name: form.lastName.trim(),
+            business_name: form.businessName.trim(),
+            business_type: form.businessType,
+            city: form.city.trim(),
+            country: form.country.trim(),
+            address: form.address.trim(),
+            phone: form.phone.trim(),
+          },
+        },
       });
 
       if (signUpError) throw signUpError;
 
-      const userId = authData.user?.id;
-      if (!userId) throw new Error("No se pudo crear el usuario autenticado.");
-
-      const businessId = userId;
-      const businessName = form.businessName.trim();
-      const businessSlug = businessName
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/(^-|-$)/g, "") || "negocio";
-
-      const { error: businessError } = await supabase.from("businesses").insert({
-        id: businessId,
-        name: businessName,
-        business_name: businessName,
-        slug: businessSlug,
-        sector: form.businessType,
-        business_type: form.businessType,
-        first_name: form.firstName.trim(),
-        last_name: form.lastName.trim(),
-        city: form.city.trim(),
-        country: form.country.trim(),
-        address: form.address.trim() || null,
-        phone: form.phone.trim(),
-      });
-
-      if (businessError) throw businessError;
-
-      const { error: profileError } = await supabase.from("profiles").insert({
-        id: userId,
-        business_id: businessId,
-        full_name: `${form.firstName.trim()} ${form.lastName.trim()}`.trim(),
-        role: "owner",
-      });
-
-      if (profileError) throw profileError;
+      if (!authData.user?.id) throw new Error("No se pudo crear el usuario autenticado.");
 
       setIsRegistrationSuccessful(true);
     } catch (error: unknown) {

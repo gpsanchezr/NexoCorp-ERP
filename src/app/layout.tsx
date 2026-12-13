@@ -7,6 +7,9 @@ export const metadata: Metadata = {
   title: `${APP_NAME} — ${APP_DESCRIPTION}`,
   description: APP_DESCRIPTION,
   manifest: "/manifest.json",
+  icons: {
+    icon: "/icons/icon.svg",
+  },
   applicationName: APP_NAME,
   appleWebApp: {
     capable: true,

@@ -9,7 +9,16 @@ import { Button } from "@/components/ui/button";
 import { buildWhatsAppLink, formatCOP } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 
-type Customer = { id: string; name: string; cedulaNit: string | null; phone: string | null; email: string | null };
+type Customer = {
+  id: string;
+  business_id: string;
+  full_name: string;
+  phone: string | null;
+  email: string | null;
+  city: string | null;
+  category: string | null;
+  created_at: string;
+};
 type FiadoRow = { customer_id: string; total_debt: number; status: string };
 type SaleRow = { customer_id: string | null };
 
@@ -40,7 +49,11 @@ export default function ClientesPage() {
         if (!businessId) throw new Error("No encontramos un negocio asociado a tu usuario.");
 
         const [customersResult, fiadosResult, salesResult] = await Promise.all([
-          supabase.from("customers").select("id, name, cedula_nit, phone, email").eq("business_id", businessId).order("name"),
+          supabase
+            .from("customers")
+            .select("id, business_id, full_name, phone, email, city, category, created_at")
+            .eq("business_id", businessId)
+            .order("full_name"),
           supabase.from("fiados_cuaderno").select("customer_id, total_debt, status").eq("business_id", businessId),
           supabase.from("sales").select("customer_id").eq("business_id", businessId),
         ]);
@@ -50,10 +63,13 @@ export default function ClientesPage() {
         setCustomers(
           (customersResult.data ?? []).map((c) => ({
             id: c.id,
-            name: c.name,
-            cedulaNit: c.cedula_nit,
+            business_id: c.business_id,
+            full_name: c.full_name,
             phone: c.phone,
             email: c.email,
+            city: c.city,
+            category: c.category,
+            created_at: c.created_at,
           }))
         );
 
@@ -83,7 +99,11 @@ export default function ClientesPage() {
   const filtered = useMemo(() => {
     if (!query.trim()) return customers;
     const q = query.trim().toLowerCase();
-    return customers.filter((c) => c.name.toLowerCase().includes(q) || c.cedulaNit?.includes(q));
+    return customers.filter((customer) =>
+      [customer.full_name, customer.phone, customer.email, customer.city, customer.category].some((value) =>
+        value?.toLowerCase().includes(q)
+      )
+    );
   }, [customers, query]);
 
   return (
@@ -111,8 +131,12 @@ export default function ClientesPage() {
             <Card key={customer.id} className="p-4">
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="font-semibold text-ink-900">{customer.name}</p>
-                  <p className="text-xs text-ink-400">{customer.cedulaNit}</p>
+                  <p className="font-semibold text-ink-900">{customer.full_name}</p>
+                  {(customer.city || customer.category) && (
+                    <p className="text-xs text-ink-400">
+                      {[customer.city, customer.category].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
                 </div>
                 {debt > 0 && <Badge variant="warning">Debe {formatCOP(debt)}</Badge>}
               </div>
@@ -120,7 +144,7 @@ export default function ClientesPage() {
               <div className="mt-3 flex gap-2">
                 {customer.phone && (
                   <Button asChild size="sm" variant="success">
-                    <a href={buildWhatsAppLink(customer.phone, `Hola ${customer.name.split(" ")[0]}, te saluda tu negocio de confianza.`)} target="_blank" rel="noopener noreferrer">
+                    <a href={buildWhatsAppLink(customer.phone, `Hola ${customer.full_name.split(" ")[0]}, te saluda tu negocio de confianza.`)} target="_blank" rel="noopener noreferrer">
                       <MessageCircle className="h-3.5 w-3.5" />
                       WhatsApp
                     </a>
