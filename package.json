@@ -2,6 +2,8 @@
   "name": "nexocorp",
   "version": "1.0.0",
   "private": true,
+  "author": "Giseella Patricia Sanchez Rico",
+  "license": "UNLICENSED",
   "description": "NexoCorp — ERP y POS en la nube para comercios locales (farmacias, restaurantes, ferreterías, peluquerías y más).",
   "scripts": {
     "dev": "next dev",

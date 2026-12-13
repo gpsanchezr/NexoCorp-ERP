@@ -9,7 +9,7 @@
 ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20RLS-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white)
 ![Google Gemini](https://img.shields.io/badge/Google-Gemini%20Vision-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-Instalable-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)
-![Licencia](https://img.shields.io/badge/Licencia-No%20declarada-lightgrey?style=for-the-badge)
+![Licencia](https://img.shields.io/badge/Licencia-Propietaria%20%2F%20Uso%20restringido-red?style=for-the-badge)
 
 NexoCorp es un ERP/POS para comercios locales. La aplicación combina operación desde navegador y PWA, datos multiempresa en Supabase y extracción asistida por Gemini para registrar facturas. La PWA se puede instalar, pero **la sincronización de ventas sin conexión y una aplicación móvil nativa todavía no están implementadas**.
 
@@ -283,6 +283,6 @@ No se debe interpretar el indicador DIAN como asesoría tributaria. La disponibi
 
 ## Autoría y contribución
 
-Repositorio del proyecto: [gpsanchezr/NexoCorp-ERP](https://github.com/gpsanchezr/NexoCorp-ERP). `package.json` no declara un autor y no se encontró un archivo `LICENSE`; por ello, este README no atribuye una licencia específica. Define la licencia y los titulares de derechos en el repositorio antes de distribuirlo como software abierto.
+NexoCorp ERP es obra de **Giseella Patricia Sanchez Rico (2026)**. Todos los derechos reservados conforme a la [licencia propietaria](./LICENSE). El proyecto está disponible para revisión académica y demostración de portafolio no comercial; no se autoriza su modificación, redistribución ni explotación comercial sin consentimiento previo y por escrito. Para solicitar licenciamiento comercial, contacta directamente a la autora y obtén su autorización antes de cualquier uso.
 
-Para contribuir, abre un issue o pull request con el alcance del cambio, los pasos para reproducirlo y las validaciones ejecutadas (`npm run lint`, `npx tsc --noEmit` y, cuando corresponda, `npm run build`). No adjuntes credenciales, bases exportadas ni archivos con información personal o comercial.
+Repositorio del proyecto: [gpsanchezr/NexoCorp-ERP](https://github.com/gpsanchezr/NexoCorp-ERP). Las contribuciones externas requieren autorización expresa y no se entienden aceptadas bajo una licencia distinta. No adjuntes credenciales, bases exportadas ni archivos con información personal o comercial.
