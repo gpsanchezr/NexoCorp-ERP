@@ -59,7 +59,11 @@ export default function FiadosPage() {
     if (!fiadoRows || fiadoRows.length === 0) return setFiados([]);
 
     const customerIds = fiadoRows.map((f) => f.customer_id);
-    const { data: customerRows } = await supabase.from("customers").select("id, name, phone").in("id", customerIds);
+    const { data: customerRows, error: customerError } = await supabase
+      .from("customers")
+      .select("id, full_name, phone")
+      .in("id", customerIds);
+    if (customerError) throw customerError;
 
     setFiados(
       fiadoRows.map((f) => {
@@ -67,7 +71,7 @@ export default function FiadosPage() {
         return {
           id: f.id,
           customerId: f.customer_id,
-          customerName: customer?.name ?? "Cliente",
+          customerName: customer?.full_name?.trim() || (customer ? "Cliente sin nombre" : "Cliente no encontrado"),
           customerPhone: customer?.phone ?? null,
           totalDebt: Number(f.total_debt),
           dueDate: f.due_date,
@@ -124,16 +128,25 @@ export default function FiadosPage() {
       const supabase = createClient();
 
       let customerId: string;
-      const { data: existing } = phone.trim()
-        ? await supabase.from("customers").select("id").eq("business_id", businessId).eq("phone", phone.trim()).limit(1).maybeSingle()
-        : { data: null };
+      let existing = null;
+      if (phone.trim()) {
+        const { data, error } = await supabase
+          .from("customers")
+          .select("id")
+          .eq("business_id", businessId)
+          .eq("phone", phone.trim())
+          .limit(1)
+          .maybeSingle();
+        if (error) throw error;
+        existing = data;
+      }
 
       if (existing) {
         customerId = existing.id;
       } else {
         const { data: created, error: createError } = await supabase
           .from("customers")
-          .insert({ business_id: businessId, name: name.trim(), phone: phone.trim() || null })
+          .insert({ business_id: businessId, full_name: name.trim(), phone: phone.trim() || null })
           .select("id")
           .single();
         if (createError) throw createError;

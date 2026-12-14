@@ -85,7 +85,7 @@ Las páginas de negocio consultan Supabase con la sesión del usuario y filtran 
 
 Las API Routes incluidas son `POST /api/scan-invoice` y `GET`, `POST`, `PATCH /api/business/users`.
 
-> **Nota de esquema:** la vista de Clientes utiliza `full_name`, `phone`, `email`, `city`, `category`, `business_id` y `created_at`. Hay código heredado en flujos separados de Venta Rápida y Fiados que todavía referencia `name` o `cedula_nit`; esos flujos deben armonizarse con el esquema activo de `public.customers` antes de dar por validada la creación de clientes en producción.
+> **Esquema de clientes:** Clientes, Fiados, Venta Rápida, Ventas y recibos usan `full_name` y las columnas reales de `public.customers`. La migración `20260923_customer_full_name_alignment.sql` actualiza instalaciones con el esquema histórico, conservando los valores existentes. No convierte códigos como `CLI-001` en nombres: hace falta una correspondencia confiable para corregir esos datos.
 
 ## Stack tecnológico
 
@@ -225,10 +225,11 @@ En un proyecto de desarrollo o staging, ejecuta en SQL Editor **en este orden**:
 5. `supabase/migrations/20260920_user_avatar.sql` — almacenamiento de avatar.
 6. `supabase/migrations/20260921_atomic_sale_transaction.sql` — RPC transaccional de ventas.
 7. `supabase/migrations/20260922_business_membership_security.sql` — bootstrap de negocio, seguridad de perfiles y gestión del equipo.
+8. `supabase/migrations/20260923_customer_full_name_alignment.sql` — armoniza las columnas históricas de clientes con `full_name`, `city` y `category`.
 
 Antes de ejecutar sobre una base existente, realiza respaldo y compara su estructura y datos con los SQL. La migración `20260922` detiene su ejecución si encuentra perfiles sin negocio, roles/estados inválidos, negocios sin propietario activo, `slug` duplicados o correos duplicados.
 
-> **Importante: esquema de clientes.** `supabase/schema.sql` contiene una definición histórica de `customers` distinta al esquema actual reportado para la instancia (`id`, `business_id`, `full_name`, `phone`, `email`, `city`, `category`, `created_at`). Además, `20260918_master_import_schema.sql` incluye una tabla separada llamada `clients`. Comprueba `information_schema.columns` en tu proyecto antes de aplicar cambios o desplegar código; no renombres ni elimines tablas con datos sin un plan de migración y respaldo.
+> **Importante: datos de clientes y ventas importadas.** La migración de clientes renombra `name` a `full_name` solo si `full_name` no existe y añade `city`/`category`; no borra columnas heredadas ni modifica nombres almacenados. Si `full_name` contiene un código (`CLI-001`), corrígelo únicamente con una tabla de correspondencias verificada. El importador de ventas requiere un `customer_id` UUID; un código externo no crea por sí solo la relación con `public.customers`.
 
 La clave `SUPABASE_SERVICE_ROLE_KEY` debe configurarse como secreto del entorno de servidor para activar la gestión de usuarios. También configura el proveedor de correo y las URLs de redirección de Supabase Auth para probar invitaciones.
 

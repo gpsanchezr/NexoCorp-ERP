@@ -38,8 +38,11 @@ En el SQL Editor de tu proyecto Supabase:
 5. `supabase/migrations/20260920_user_avatar.sql` — foto de perfil
 6. `supabase/migrations/20260921_atomic_sale_transaction.sql` — venta transaccional
 7. `supabase/migrations/20260922_business_membership_security.sql` — bootstrap del negocio, RLS de perfiles y gestión segura del equipo
+8. `supabase/migrations/20260923_customer_full_name_alignment.sql` — alinea `customers` con `full_name`, `city` y `category`; conserva los valores existentes y renombra `name` solo cuando `full_name` todavía no existe
 
 La migración 20260922 requiere que los perfiles existentes tengan `business_id` y roles válidos, que cada negocio tenga al menos un `owner` activo y que los `slug` no estén duplicados. Si los datos no cumplen estas condiciones, se detiene para que se corrijan antes de continuar. Hace backfills y cambios de permisos/políticas; no borra filas.
+
+La migración de clientes no puede reconstruir nombres reales a partir de códigos como `CLI-001`: verifica y corrige esos valores con una fuente confiable antes de modificar datos. Las relaciones de ventas importadas solo quedan asociadas si el archivo aporta un `customer_id` UUID válido.
 
 ## 3. Arquitectura
 

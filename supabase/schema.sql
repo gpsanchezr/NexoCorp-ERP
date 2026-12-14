@@ -89,15 +89,15 @@ create policy "product_images_business_delete" on storage.objects
 create table if not exists customers (
   id uuid primary key default gen_random_uuid(),
   business_id uuid not null references businesses (id) on delete cascade,
-  name text not null,
-  cedula_nit text,
+  full_name text not null,
   phone text,
   email text,
+  city text,
+  category text,
   created_at timestamptz not null default now()
 );
 
 create index if not exists idx_customers_business on customers (business_id);
-create index if not exists idx_customers_cedula on customers (business_id, cedula_nit);
 
 -- -----------------------------------------------------------------------------
 -- products
