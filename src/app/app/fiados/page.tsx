@@ -156,6 +156,7 @@ export default function FiadosPage() {
       const { error: fiadoError } = await supabase.from("fiados_cuaderno").insert({
         business_id: businessId,
         customer_id: customerId,
+        client_name: name.trim(),
         total_debt: Number(amount),
         due_date: dueDate || new Date().toISOString().slice(0, 10),
         status: "pendiente",
