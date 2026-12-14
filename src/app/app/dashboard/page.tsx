@@ -261,5 +261,5 @@ export default async function DashboardPage() {
     currentUvtTotal: 0,
   };
 
-  return <DashboardPageContent firstName={firstName} isOwner={role === "owner"} dashboardData={dashboardData} />;
+  return <DashboardPageContent firstName={firstName} isOwner={role === "owner"} businessId={profile?.business_id ?? ""} dashboardData={dashboardData} />;
 }

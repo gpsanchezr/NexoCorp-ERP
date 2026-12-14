@@ -36,7 +36,7 @@ function normalizeFirstName(name: string) {
     .filter(Boolean)[0] || "Usuario";
 }
 
-export function DashboardPageContent({ firstName, isOwner, dashboardData }: { firstName: string; isOwner: boolean; dashboardData: DashboardData }) {
+export function DashboardPageContent({ firstName, isOwner, businessId, dashboardData }: { firstName: string; isOwner: boolean; businessId: string; dashboardData: DashboardData }) {
   const [mounted, setMounted] = useState(false);
   const [greeting, setGreeting] = useState("Hola");
   const [message, setMessage] = useState("A continuación, el resumen de tu negocio.");
@@ -102,7 +102,7 @@ export function DashboardPageContent({ firstName, isOwner, dashboardData }: { fi
         <AlertasInventario />
       </div>
 
-      <GastosOperativos expenses={expenses} />
+      <GastosOperativos expenses={expenses} businessId={businessId} />
 
       <BuscadorVentas />
 

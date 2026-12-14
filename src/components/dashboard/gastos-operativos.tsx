@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCOP } from "@/lib/utils";
+import { createClient } from "@/utils/supabase/client";
 
 const COLORS = ["#2f6bfa", "#7a3ff2", "#1fa64c", "#e2960f", "#d92c2c"];
 const EXPENSE_TYPES = ["Arriendo", "Servicios", "Nómina", "Otros"];
@@ -20,10 +22,13 @@ function normalizeExpenseType(value: string) {
   return "Otros";
 }
 
-export function GastosOperativos({ expenses }: { expenses: { type: string; amount: number }[] }) {
+export function GastosOperativos({ expenses, businessId }: { expenses: { type: string; amount: number }[]; businessId: string }) {
+  const router = useRouter();
   const [type, setType] = useState(EXPENSE_TYPES[0]);
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const total = expenses.reduce((sum, expense) => sum + expense.amount, 0);
   const categoryNames = ["Arriendo", "Servicios", "Nómina", "Otros"];
@@ -31,12 +36,41 @@ export function GastosOperativos({ expenses }: { expenses: { type: string; amoun
     .map((name) => ({ name, value: expenses.filter((expense) => normalizeExpenseType(expense.type) === name).reduce((sum, expense) => sum + expense.amount, 0) }))
     .filter((entry) => entry.value > 0);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const value = Number(amount.replace(/\D/g, ""));
-    if (!value) return;
-    setDescription("");
-    setAmount("");
+    if (!value || value <= 0) {
+      setFeedback({ type: "error", message: "Ingresa un valor mayor que cero." });
+      return;
+    }
+    if (!businessId) {
+      setFeedback({ type: "error", message: "No se encontró el negocio asociado a tu usuario." });
+      return;
+    }
+
+    setIsSaving(true);
+    setFeedback(null);
+    try {
+      const { error } = await createClient().from("operating_expenses").insert({
+        business_id: businessId,
+        expense_type: type,
+        description: description.trim() || null,
+        amount: value,
+      });
+      if (error) throw error;
+
+      setDescription("");
+      setAmount("");
+      setFeedback({ type: "success", message: "Gasto guardado correctamente." });
+      router.refresh();
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        message: error instanceof Error ? error.message : "No se pudo guardar el gasto.",
+      });
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -114,8 +148,17 @@ export function GastosOperativos({ expenses }: { expenses: { type: string; amoun
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
-          <Button type="submit" className="w-full">
-            Guardar
+          {feedback && (
+            <p
+              role={feedback.type === "error" ? "alert" : "status"}
+              aria-live="polite"
+              className={`text-sm ${feedback.type === "error" ? "text-danger-600" : "text-success-700"}`}
+            >
+              {feedback.message}
+            </p>
+          )}
+          <Button type="submit" className="w-full" disabled={isSaving}>
+            {isSaving ? "Guardando..." : "Guardar"}
           </Button>
           <p className="text-right text-xs text-ink-400">
             Total gastos fijos: <span className="font-semibold text-ink-700">{formatCOP(total)}</span>
