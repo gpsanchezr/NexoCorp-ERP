@@ -10,6 +10,8 @@ import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SanitaryBanner } from "@/components/shared/sanitary-banner";
 import { AddProductDialog } from "@/components/dashboard/add-product-dialog";
+import { BulkProductImageUpload } from "@/components/dashboard/bulk-product-image-upload";
+import { ProductImage } from "@/components/shared/product-image";
 import { ImportExcelDialog } from "@/components/dashboard/import-excel-dialog";
 import { getSanitaryConflicts, getStockAlerts, stockPercentage } from "@/lib/alerts";
 import { getSector } from "@/lib/config";
@@ -149,8 +151,9 @@ export default function StockPage() {
           <div><h1 className="text-xl font-bold text-ink-900">Inventario</h1><p className="text-xs text-ink-400">{products.length} productos en {context?.businessName || "Tu negocio"} · {sector.label}</p></div>
         </div>
         {context?.role === "owner" && context.businessId ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <AddProductDialog businessId={context.businessId} sector={context.sector} onProductAdded={() => void loadInventory()} />
+            <BulkProductImageUpload businessId={context.businessId} onImagesUploaded={() => void loadInventory()} />
             <ImportExcelDialog businessId={context.businessId} onProductsImported={() => void loadInventory()} />
           </div>
         ) : null}
@@ -175,7 +178,7 @@ export default function StockPage() {
             <CardHeader className="flex-row items-center justify-between gap-3"><CardTitle>Todos los productos</CardTitle><div className="relative w-48 sm:w-64"><Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-400" /><Input className="h-9 pl-8 text-sm" placeholder="Buscar…" value={query} onChange={(event) => setQuery(event.target.value)} /></div></CardHeader>
             <CardContent>
               <Table><TableHeader><TableRow><TableHead>Producto</TableHead><TableHead>Categoría</TableHead><TableHead>Costo</TableHead><TableHead>Venta</TableHead><TableHead>Stock</TableHead>{sector.showsExpirationInDays ? <TableHead>Vencimiento</TableHead> : null}</TableRow></TableHeader><TableBody>
-                {filtered.map((product) => { const days = product.expirationDate ? daysUntil(product.expirationDate) : null; return <TableRow key={product.id}><TableCell><p className="font-medium text-ink-800">{product.name}</p>{product.safetyFlags.length > 0 ? <div className="mt-1 flex gap-1">{product.safetyFlags.map((flag) => <Badge key={flag} variant={flag === "toxico" || flag === "quimico" ? "danger" : "brand"} className="px-1.5 py-0 text-[10px]">{flag}</Badge>)}</div> : null}</TableCell><TableCell className="text-ink-500">{product.category}</TableCell><TableCell className="text-ink-500">{formatCOP(product.costPrice)}</TableCell><TableCell className="font-medium">{formatCOP(product.salePrice)}</TableCell><TableCell><div className="flex items-center gap-2"><span className={cn("font-medium", product.stockQuantity <= product.minStock && "text-danger-600")}>{product.stockQuantity}</span><Progress value={stockPercentage(product)} className="h-1.5 w-14" indicatorClassName={product.stockQuantity <= product.minStock ? "bg-danger-500" : "bg-success-500"} /></div></TableCell>{sector.showsExpirationInDays ? <TableCell>{product.expirationDate ? <span className={cn(days !== null && days <= 30 && "font-medium text-warning-600", days !== null && days < 0 && "text-danger-600")}>{formatDate(product.expirationDate)}</span> : <span className="text-ink-300">—</span>}</TableCell> : null}</TableRow>; })}
+                {filtered.map((product) => { const days = product.expirationDate ? daysUntil(product.expirationDate) : null; return <TableRow key={product.id}><TableCell><div className="flex items-center gap-3"><ProductImage src={product.image_url} alt={product.name} className="h-10 w-10 shrink-0 rounded-lg object-cover" fallbackClassName="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-ink-50 text-ink-300" iconClassName="h-4 w-4" /><div className="min-w-0"><p className="font-medium text-ink-800">{product.name}</p>{product.safetyFlags.length > 0 ? <div className="mt-1 flex gap-1">{product.safetyFlags.map((flag) => <Badge key={flag} variant={flag === "toxico" || flag === "quimico" ? "danger" : "brand"} className="px-1.5 py-0 text-[10px]">{flag}</Badge>)}</div> : null}</div></div></TableCell><TableCell className="text-ink-500">{product.category}</TableCell><TableCell className="text-ink-500">{formatCOP(product.costPrice)}</TableCell><TableCell className="font-medium">{formatCOP(product.salePrice)}</TableCell><TableCell><div className="flex items-center gap-2"><span className={cn("font-medium", product.stockQuantity <= product.minStock && "text-danger-600")}>{product.stockQuantity}</span><Progress value={stockPercentage(product)} className="h-1.5 w-14" indicatorClassName={product.stockQuantity <= product.minStock ? "bg-danger-500" : "bg-success-500"} /></div></TableCell>{sector.showsExpirationInDays ? <TableCell>{product.expirationDate ? <span className={cn(days !== null && days <= 30 && "font-medium text-warning-600", days !== null && days < 0 && "text-danger-600")}>{formatDate(product.expirationDate)}</span> : <span className="text-ink-300">—</span>}</TableCell> : null}</TableRow>; })}
               </TableBody></Table>
               {filtered.length === 0 ? <p className="py-8 text-center text-sm text-ink-400">No encontramos productos con ese filtro.</p> : null}
             </CardContent>

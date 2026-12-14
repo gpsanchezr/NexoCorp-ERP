@@ -124,6 +124,12 @@ Si agregas una página nueva que toque `products`, `purchases` o `operating_expe
 
 **Bug corregido en esta entrega**: `Movimientos_Inventario`, `Detalle_Compras` y `Devoluciones` tenían un mapeador dedicado más abajo en el archivo, pero una lista de "genérico" más arriba las interceptaba primero — el mapeador nunca se ejecutaba. Si ves ese patrón (una hoja con lógica dedicada que nunca parece aplicarse), revisa el orden de los `if` en `resolveTarget`.
 
+### Carga masiva de imágenes de productos
+
+`bulk-product-image-upload.tsx` procesa un ZIP con `manifest.csv` en la raíz y extrae solo los archivos referenciados. Cada fila usa `sku` o, si está vacío, el nombre exacto; todas las búsquedas y actualizaciones filtran por el `business_id` activo. Las imágenes se guardan bajo `product-images/{business_id}/...` y `image_url` recibe su URL pública. Los límites son 5 MB por imagen, 1 MB para el manifiesto y 100 MB para el ZIP y el total de imágenes descomprimidas.
+
+No requiere `SUPABASE_SERVICE_ROLE_KEY`: usa la sesión autenticada del navegador. Verifica que el bucket `product-images` exista como público, que Storage permita insertar objetos solo cuando la primera carpeta coincide con el negocio del perfil y que RLS permita actualizar `products` del mismo negocio. La subida individual de `ImageUploader` sigue usando ese bucket y esas políticas.
+
 ## 7. Escáner de Facturas (Gemini Vision)
 
 `app/api/scan-invoice/route.ts` recibe la foto, llama a Gemini pidiendo JSON estructurado (`responseMimeType: "application/json"`) y devuelve proveedor + ítems. `escanear-factura/page.tsx` deja revisar/editar antes de confirmar, y al confirmar inserta la compra y suma stock directo contra Supabase.

@@ -55,6 +55,10 @@ Si intentas guardar un producto químico/tóxico (como cloro) cuando ya tienes a
 
 Escribe el costo y NexoCorp te sugiere un precio de venta según lo típico de tu sector — puedes usarlo o poner el tuyo. Si subes una foto, se muestra en tu Catálogo Público.
 
+### Cargar imágenes en lote (solo dueño)
+
+En **Inventario**, descarga la plantilla `manifest.csv` desde **Cargar imágenes en lote**. Completa `filename` y una columna `sku` o `name`; si usas `sku`, se buscará por SKU, y si lo dejas vacío se buscará por nombre exacto. Agrega ese manifiesto en la raíz de un ZIP junto con las imágenes que referencia y selecciona el ZIP. Se aceptan JPG, PNG y WebP de hasta 5 MB cada una; el lote admite hasta 100 MB descomprimidos. Al terminar, la pantalla muestra cuántos productos se actualizaron y los errores por fila. La operación respeta el negocio activo y solo aparece para el dueño.
+
 ## 6. El cuaderno de fiados
 
 Desde **Fiados**:

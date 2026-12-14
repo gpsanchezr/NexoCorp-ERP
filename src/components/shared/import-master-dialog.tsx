@@ -204,7 +204,7 @@ const resolveTarget = (sheetName: string): SheetImportTarget => {
           .map((row) => {
             const record = row as Record<string, unknown>;
             const fullName = normalizeText(
-              pickField(record, ["nombre_completo", "nombre", "full_name", "name", "cliente", "nombre_cliente", "persona"]) ?? ""
+              pickField(record, ["full_name", "nombre_completo", "name", "nombre", "nombre_cliente", "cliente", "persona"]) ?? ""
             );
             if (!fullName) return null;
 

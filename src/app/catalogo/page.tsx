@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ImageIcon, Search, ShoppingBag } from "lucide-react";
+import { Search, ShoppingBag } from "lucide-react";
+import { ProductImage } from "@/components/shared/product-image";
 import { createClient } from "@/utils/supabase/client";
 import type { Product } from "@/lib/types";
 
@@ -164,13 +165,13 @@ export default function CatalogPage() {
             {filteredProducts.map((product) => (
               <article key={product.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                 <div className="relative h-52 bg-slate-100">
-                  {product.image_url ? (
-                    <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-slate-400">
-                      <ImageIcon className="h-10 w-10" />
-                    </div>
-                  )}
+                  <ProductImage
+                    src={product.image_url}
+                    alt={product.name}
+                    className="h-full w-full object-cover"
+                    fallbackClassName="flex h-full w-full items-center justify-center text-slate-400"
+                    iconClassName="h-10 w-10"
+                  />
                 </div>
 
                 <div className="space-y-3 p-4">

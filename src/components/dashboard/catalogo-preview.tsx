@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ExternalLink, ImageIcon } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ProductImage } from "@/components/shared/product-image";
 import { formatCOP } from "@/lib/utils";
 import { createClient } from "@/utils/supabase/client";
 import type { Product } from "@/lib/types";
@@ -123,17 +124,13 @@ export function CatalogoPreview() {
         ) : (
           featured.map((product) => (
             <div key={product.id} className="overflow-hidden rounded-xl border border-ink-100 bg-white">
-              {product.image_url ? (
-                <img
-                  src={product.image_url}
-                  alt={product.name}
-                  className="h-28 w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-28 w-full items-center justify-center bg-ink-50 text-ink-300">
-                  <ImageIcon className="h-7 w-7" />
-                </div>
-              )}
+              <ProductImage
+                src={product.image_url}
+                alt={product.name}
+                className="h-28 w-full object-cover"
+                fallbackClassName="flex h-28 w-full items-center justify-center bg-ink-50 text-ink-300"
+                iconClassName="h-7 w-7"
+              />
 
               <div className="p-3">
                 <p className="truncate text-xs font-semibold text-ink-800">{product.name}</p>
