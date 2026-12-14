@@ -1,6 +1,6 @@
 # NexoCorp — Manual del Usuario
 
-Guía para el dueño del negocio y para quien atiende el mostrador. Todo lo que describe este manual funciona de verdad hoy — no es una demostración.
+Guía para el dueño del negocio y para quien atiende el mostrador. Las funciones privadas requieren sesión e Internet. Algunas vistas públicas tienen limitaciones: `/catalogo`, por ejemplo, muestra datos de ejemplo cuando se abre sin sesión.
 
 ## 1. Primeros pasos
 
@@ -26,10 +26,10 @@ Cuatro botones grandes, pensados para usarse sin capacitación:
 3. Si el cliente paga en efectivo, escribe cuánto te dio en **"Monto recibido"** — el cambio a devolver se calcula solo.
 4. Si necesitas dar un descuento, elige si es en porcentaje o en pesos.
 5. Toca **Continuar**.
-6. Los datos del cliente (nombre, cédula, teléfono, correo) son opcionales — solo los necesitas si va a recibir el recibo por WhatsApp/correo, o si es una venta fiada.
+6. Si deseas asociar la venta a un cliente, ingresa su nombre y, opcionalmente, teléfono y correo. No se solicita cédula en este formulario.
 7. Toca **Finalizar Venta**. Tu inventario ya descontó las cantidades vendidas, y la venta ya quedó en el Dashboard.
 
-En la pantalla del recibo puedes **descargar el PDF**, **enviarlo por WhatsApp** (se abre WhatsApp con un mensaje ya escrito — adjunta el PDF descargado tú mismo) o **por correo**.
+En la pantalla del recibo puedes **descargar el PDF**, abrir WhatsApp con un mensaje preparado o abrir un borrador de correo. Adjunta el PDF descargado antes de enviar el mensaje o el correo; NexoCorp no envía el archivo automáticamente.
 
 ## 4. Escanear una factura de proveedor
 
@@ -57,7 +57,22 @@ Escribe el costo y NexoCorp te sugiere un precio de venta según lo típico de t
 
 ### Cargar imágenes en lote (solo dueño)
 
-En **Inventario**, descarga la plantilla `manifest.csv` desde **Cargar imágenes en lote**. Completa `filename` y una columna `sku` o `name`; si usas `sku`, se buscará por SKU, y si lo dejas vacío se buscará por nombre exacto. Agrega ese manifiesto en la raíz de un ZIP junto con las imágenes que referencia y selecciona el ZIP. Se aceptan JPG, PNG y WebP de hasta 5 MB cada una; el lote admite hasta 100 MB descomprimidos. Al terminar, la pantalla muestra cuántos productos se actualizaron y los errores por fila. La operación respeta el negocio activo y solo aparece para el dueño.
+1. En **Inventario**, abre **Cargar imágenes en lote** y descarga la plantilla `manifest.csv`.
+2. Completa `filename` y al menos una columna para identificar el producto: `sku` o `name`. Si `sku` tiene valor, se busca por SKU; si está vacío, se busca por nombre exacto.
+3. Coloca `manifest.csv` en la **raíz** del ZIP. Añade las imágenes en las rutas anotadas en `filename`. Ejemplo:
+
+   ```text
+   imagenes-productos.zip
+   ├── manifest.csv
+   └── imagenes/
+       ├── producto-sku.jpg
+       └── producto-sin-sku.png
+   ```
+
+4. Selecciona el `.zip` en la ventana de carga. Se aceptan JPG/JPEG, PNG y WebP: máximo 5 MB por imagen, 1 MB para el manifiesto y 100 MB tanto para el ZIP como para el total descomprimido.
+5. Espera el resumen. Una fila inválida (SKU/nombre no encontrado, archivo faltante o formato incorrecto) se reporta sin cancelar las demás.
+
+La carga respeta el negocio activo y el botón solo aparece para el dueño. Las fotos se muestran en Inventario y en la vista previa autenticada del catálogo. La ruta `/catalogo` todavía no publica el catálogo real a visitantes sin sesión.
 
 ## 6. El cuaderno de fiados
 
@@ -66,15 +81,36 @@ Desde **Fiados**:
 - Cada deuda pendiente tiene un botón de WhatsApp para enviar un recordatorio con un toque.
 - Cuando te paguen, toca **Pagado**.
 
-## 7. El Dashboard (dueño/administrador)
+## 7. Clientes, historial de ventas y recibos
+
+### Consultar clientes
+
+En **Clientes**, usa el buscador para filtrar por nombre, teléfono, correo, ciudad o categoría. La tarjeta muestra el nombre, las compras asociadas y el saldo pendiente, además de accesos a WhatsApp o correo cuando existen esos datos. Esta pantalla es de consulta; no tiene un formulario propio para crear o editar clientes.
+
+Los nombres se leen de `public.customers.full_name`. Si ves un código como `CLI-001`, el código está guardado en ese campo; pídele al responsable del negocio que lo verifique con la fuente original antes de corregirlo. La aplicación no puede deducir el nombre real a partir del código.
+
+### Consultar y exportar ventas
+
+1. Abre **Ventas** (o la sección Últimas Ventas del Dashboard).
+2. Busca por número de recibo o fecha.
+3. Revisa la columna **Cliente**. Una venta asociada muestra el `full_name` del registro relacionado. Si no tiene `customer_id`, muestra **Consumidor final**; si tiene ID pero no se encuentra el cliente, muestra **Cliente no encontrado**.
+4. Pulsa el botón de descarga para guardar el archivo CSV. El CSV usa el mismo nombre de cliente que la tabla y escapa correctamente comas y comillas. Al filtrar, se exportan las ventas que coinciden con el filtro.
+
+La tabla de la vista muestra hasta 12 ventas. El recibo/PDF se ofrece al terminar una Venta Rápida; la tabla histórica no vuelve a generar recibos antiguos.
+
+### Enviar el recibo
+
+Después de finalizar una venta, revisa el nombre y los datos de contacto en pantalla y descarga el PDF. Los botones de WhatsApp y correo preparan un mensaje con el número de recibo y el total; adjunta el PDF manualmente antes de enviarlo. Si el recibo muestra **Consumidor final**, revisa que hayas asociado un cliente al registrar la venta.
+
+## 8. El Dashboard (dueño/administrador)
 
 Desde un computador, el Dashboard muestra:
 - Ventas y compras del mes, Utilidad Neta (ya con tus gastos fijos restados).
 - Gráfico de Ingresos vs Gastos mes a mes.
 - Alertas de inventario.
-- Buscador de facturas — por nombre, cédula o fecha, con el PDF para volver a descargar.
+- Las ventas recientes con búsqueda por número de recibo o fecha y descarga CSV. El PDF se descarga desde la pantalla que aparece justo después de registrar una venta; el historial no permite volver a descargar recibos antiguos.
 
-## 8. El Radar Fiscal DIAN
+## 9. El Radar Fiscal DIAN
 
 Si tu negocio vende más de 1.400 UVT al año (aprox. $69.700.000 COP), es posible que quedes obligado a presentar Declaración de Renta. El Radar te muestra qué tan cerca estás:
 
@@ -86,7 +122,7 @@ Si tu negocio vende más de 1.400 UVT al año (aprox. $69.700.000 COP), es posib
 
 El Radar es una guía, no reemplaza a tu contador.
 
-## 9. Tu perfil
+## 10. Tu perfil
 
 En **Configuración → Mi perfil**, toca tu foto para cambiarla — se guarda al instante y aparece en el menú de todas tus pantallas.
 
@@ -99,11 +135,11 @@ En **Configuración → Mi perfil**, toca tu foto para cambiarla — se guarda a
 
 El negocio debe conservar al menos un propietario activo. Si eres el único propietario activo, no podrás degradar tu propio rol. Los administradores y cajeros no ven los controles de gestión de usuarios. Cada invitación debe usar el correo propio de la persona; no compartas tu contraseña ni una cuenta entre colaboradores.
 
-## 10. Importar tu Excel
+## 11. Importar tu Excel
 
 Si ya llevas tus cuentas en Excel, en **Configuración → Importación maestra** puedes subir tu archivo completo. NexoCorp reconoce las hojas de Clientes, Inventario, Ventas, Compras, Fiados, Gastos y más, y las carga directo a tu cuenta.
 
-## 11. Roles
+## 12. Roles
 
 | | Dueño | Administrador | Cajero |
 |---|---|---|---|
@@ -112,7 +148,7 @@ Si ya llevas tus cuentas en Excel, en **Configuración → Importación maestra*
 | Ver el Dashboard completo | Sí | No | No |
 | Configuración del negocio | Sí | No | No |
 
-## 12. Instalar NexoCorp en tu celular (PWA)
+## 13. Instalar NexoCorp en tu celular (PWA)
 
 NexoCorp no tiene todavía una versión para descargar de Google Play o App Store, pero **sí puedes instalarla como un ícono normal en tu celular**, hoy mismo:
 
@@ -121,7 +157,7 @@ NexoCorp no tiene todavía una versión para descargar de Google Play o App Stor
 
 Queda con ícono propio, abre a pantalla completa, y funciona igual de rápido.
 
-## 13. Preguntas frecuentes
+## 14. Preguntas frecuentes
 
 **¿Necesito internet todo el tiempo?**
 Sí, para vender y ver tu inventario actualizado necesitas conexión — hoy NexoCorp no guarda ventas sin internet para sincronizarlas después (está en el plan, no implementado todavía). Si se va la señal a mitad de una venta, espera a que vuelva antes de finalizarla.

@@ -25,6 +25,7 @@ NexoCorp es un ERP/POS para comercios locales. La aplicación combina operación
 - [Variables de entorno](#variables-de-entorno)
 - [Supabase: esquema y migraciones](#supabase-esquema-y-migraciones)
 - [Comandos disponibles](#comandos-disponibles)
+- [Pruebas funcionales](#pruebas-funcionales)
 - [Seguridad y roles](#seguridad-y-roles)
 - [Alcance actual y roadmap](#alcance-actual-y-roadmap)
 - [Documentación complementaria](#documentación-complementaria)
@@ -36,7 +37,8 @@ NexoCorp busca simplificar la operación diaria de tiendas, farmacias, restauran
 
 - Ventas con actualización transaccional del inventario.
 - Compras capturadas desde facturas con extracción de datos mediante Gemini Vision.
-- Inventario, alertas, clientes, fiados y paneles financieros.
+- Inventario con fotos individuales y carga masiva de imágenes por ZIP, alertas, clientes, fiados y paneles financieros.
+- Historial de ventas con relación a `customers.full_name`, exportación CSV y recibo PDF de la venta recién registrada.
 - Acceso por roles y separación de datos por negocio mediante políticas RLS.
 - Diseño adaptable a escritorio y teléfono, con instalación PWA.
 
@@ -73,19 +75,19 @@ Las páginas de negocio consultan Supabase con la sesión del usuario y filtran 
 | Dashboard ejecutivo | `/app/dashboard` | Indicadores financieros, tendencias de ingresos y gastos, alertas de inventario y búsqueda de ventas/facturas. Acceso según rol. |
 | Modo Mostrador / POS | `/app/pos` | Accesos de operación para el personal de caja, adaptados al uso rápido en el comercio. |
 | Venta Rápida | `/app/venta-rapida` | Carrito, cantidades, descuentos, monto recibido y cambio. La confirmación usa la RPC transaccional `register_sale_transaction`. |
-| Historial de ventas | `/app/ventas` | Consulta de ventas registradas y acceso a sus detalles disponibles. |
+| Historial de ventas | `/app/ventas` | Tabla de ventas con nombre relacionado desde `customers.full_name`, búsqueda por recibo/fecha y descarga CSV. Muestra hasta 12 ventas recientes; la búsqueda se aplica a los registros cargados. |
 | Compras y escáner con IA | `/app/escanear-factura` | Analiza una imagen con Gemini Vision; permite revisar los datos extraídos antes de registrar la compra y actualizar existencias. La navegación muestra este módulo como **Compras**. |
-| Inventario | `/app/stock` | Productos, niveles mínimos, alertas de bajo stock y vencimiento, y controles de compatibilidad sanitaria según el sector. |
+| Inventario | `/app/stock` | Productos con miniatura, niveles mínimos, alertas de bajo stock y vencimiento, controles sanitarios y carga masiva ZIP de imágenes (solo `owner`). |
 | Clientes | `/app/clientes` | Listado, búsqueda y accesos de contacto por teléfono, correo o WhatsApp. La vista actual no incluye un formulario propio de alta/edición. |
 | Fiados / cartera | `/app/fiados` | Registro y seguimiento de deudas, vencimientos, pagos y recordatorios preparados para WhatsApp. |
 | Caja y Radar Fiscal DIAN | `/app/caja-dian` | Movimientos e indicadores relacionados con ventas y seguimiento fiscal. No sustituye a un contador. |
-| Catálogo público | `/catalogo` | Presentación pública de productos configurados para el catálogo. |
+| Catálogo | `/catalogo` | Renderiza productos e imágenes del negocio cuando hay sesión. Sin sesión o ante fallos de carga presenta datos de ejemplo; aún no es un catálogo público por negocio. |
 | Configuración y equipo | `/app/configuracion` | Perfil, negocio, importación maestra y gestión de miembros/roles. Solo `owner` administra invitaciones y roles. |
 | Registro e inicio de sesión | `/registro`, `/login`, `/recuperar`, `/restablecer` | Registro de negocio, autenticación y recuperación de acceso. |
 
 Las API Routes incluidas son `POST /api/scan-invoice` y `GET`, `POST`, `PATCH /api/business/users`.
 
-> **Esquema de clientes:** Clientes, Fiados, Venta Rápida, Ventas y recibos usan `full_name` y las columnas reales de `public.customers`. La migración `20260923_customer_full_name_alignment.sql` actualiza instalaciones con el esquema histórico, conservando los valores existentes. No convierte códigos como `CLI-001` en nombres: hace falta una correspondencia confiable para corregir esos datos.
+> **Nombres de clientes:** Clientes, Fiados, Venta Rápida, Ventas, CSV y recibos usan `public.customers.full_name`. Si una venta no tiene `customer_id`, se muestra **Consumidor final**; si el ID existe pero no se obtiene nombre, **Cliente no encontrado**. Un valor guardado como `CLI-001` se mostrará literalmente: la aplicación no puede inferir el nombre real.
 
 ## Stack tecnológico
 
@@ -95,7 +97,7 @@ Las API Routes incluidas son `POST /api/scan-invoice` y `GET`, `POST`, `PATCH /a
 | Backend y API | Route Handlers de Next.js, `@supabase/ssr` y `@supabase/supabase-js`. |
 | Datos y seguridad | Supabase PostgreSQL, Supabase Auth, Storage y políticas Row Level Security (RLS) con aislamiento por `business_id`. |
 | Inteligencia artificial | Google Gemini Vision para extraer proveedor y productos desde imágenes de facturas. |
-| Archivos y utilidades | `@react-pdf/renderer` para recibos PDF, `xlsx` y PapaParse para importación, `date-fns` para fechas. |
+| Archivos y utilidades | `@react-pdf/renderer` para recibos PDF, `xlsx` y PapaParse para importación/CSV, `fflate` para descomprimir ZIP en el navegador y `date-fns` para fechas. |
 | Calidad | TypeScript, ESLint con `eslint-config-next` y verificación de tipos con `npx tsc --noEmit`. El proyecto no declara un script `npm test`. |
 
 ## Estructura del proyecto
@@ -127,9 +129,15 @@ Las API Routes incluidas son `POST /api/scan-invoice` y `GET`, `POST`, `PATCH /a
 │   │   ├── globals.css
 │   │   └── layout.tsx
 │   ├── components/
-│   │   ├── dashboard/                     # Widgets y gráficas
+│   │   ├── dashboard/
+│   │   │   ├── buscador-ventas.tsx        # Tabla y exportación CSV
+│   │   │   ├── bulk-product-image-upload.tsx # ZIP, manifest.csv y Storage
+│   │   │   └── catalogo-preview.tsx       # Vista previa del catálogo
 │   │   ├── landing/                       # Página pública
-│   │   ├── shared/                        # Shell, marca, recibos e importación
+│   │   ├── shared/
+│   │   │   ├── product-image.tsx          # Imagen con placeholder ante error
+│   │   │   ├── receipt-view.tsx           # Recibo visible y descarga PDF
+│   │   │   └── import-master-dialog.tsx   # Importación maestra
 │   │   └── ui/                            # Controles reutilizables
 │   ├── hooks/                             # Hooks compartidos
 │   ├── lib/                               # Configuración, tipos y utilidades
@@ -245,6 +253,18 @@ La clave `SUPABASE_SERVICE_ROLE_KEY` debe configurarse como secreto del entorno 
 
 No existe actualmente un script `npm test`; valida las integraciones con una instancia Supabase de prueba antes del despliegue.
 
+## Pruebas funcionales
+
+Realiza estas comprobaciones en desarrollo o staging con cuentas y datos de prueba:
+
+1. **Clientes y venta:** confirma que `/app/clientes` muestra el `full_name` esperado. Registra una Venta Rápida con nombre, teléfono o correo; verifica el nombre en `/app/ventas`, en el CSV descargado y en el recibo/PDF.
+2. **Estados de cliente en ventas:** una venta asociada debe mostrar el nombre de `customers.full_name`; sin `customer_id` debe mostrar **Consumidor final**; con un ID sin relación/nombre debe mostrar **Cliente no encontrado**. Si aparece un código como `CLI-001`, revisa el dato almacenado y corrígelo solo con una fuente confiable.
+3. **Fiados:** crea una deuda con un cliente nuevo y otra con un teléfono ya registrado; comprueba que la lista presenta el nombre completo y que el negocio asociado es el activo.
+4. **Imágenes:** como `owner`, descarga la plantilla en Inventario, crea el ZIP descrito en la guía de usuario y procesa varias filas. Verifica el resumen, las miniaturas del inventario y la vista previa del catálogo. Prueba también una fila con archivo faltante para comprobar que el resto del lote continúa.
+5. **Aislamiento:** repite las consultas y cargas con dos negocios de prueba; cada usuario debe ver y modificar solo productos y clientes de su propio `business_id`.
+
+El recibo PDF se genera desde la pantalla que aparece después de registrar la venta. El historial de ventas permite consultar la tabla y exportar CSV; no vuelve a consultar Supabase para regenerar un recibo histórico.
+
 ## Seguridad y roles
 
 - **Aislamiento multiempresa:** las filas de negocio se asocian a `business_id`; las políticas RLS de PostgreSQL limitan el acceso al negocio del perfil autenticado.
@@ -262,7 +282,8 @@ Prueba los flujos de invitación, confirmación de correo, cambio de rol, últim
 - Operación web adaptable y PWA instalable.
 - Venta rápida transaccional y actualización de inventario.
 - Captura asistida de facturas con Gemini Vision.
-- Inventario, clientes, fiados, dashboard, Caja/DIAN y catálogo público.
+- Inventario con carga individual/masiva de imágenes, clientes, fiados, dashboard y Caja/DIAN.
+- Relación de clientes de ventas con `full_name`, exportación CSV y recibos PDF.
 - Importación maestra de Excel y recibos PDF.
 - Administración de miembros por propietario y roles básicos.
 
@@ -272,7 +293,7 @@ Prueba los flujos de invitación, confirmación de correo, cambio de rol, últim
 - Reportes PDF firmados y opciones de exportación ampliadas.
 - Analítica financiera extendida y herramientas de apoyo con IA.
 - Aplicación nativa para Android/iOS, si el producto lo requiere.
-- Armonizar las definiciones históricas de clientes entre el esquema SQL y los flujos de Venta Rápida/Fiados.
+- Catálogo público por negocio con selección explícita de productos y campos que se pueden exponer sin sesión.
 
 No se debe interpretar el indicador DIAN como asesoría tributaria. La disponibilidad del escáner depende del modelo habilitado por Google y de los límites de la cuenta.
 
@@ -280,7 +301,7 @@ No se debe interpretar el indicador DIAN como asesoría tributaria. La disponibi
 
 - [Manual del Usuario](./USER_GUIDE.md)
 - [Manual del Desarrollador](./DEVELOPER.md)
-- [Manual integral en Word](./NexoCorp_Manual_Usuario_y_Desarrollador.docx)
+- [Manual integral en Word](./NexoCorp_Manual_Usuario_y_Desarrollador.docx) — versión anterior; pendiente de sincronizar con las funciones recientes de imágenes y clientes.
 
 ## Autoría y contribución
 

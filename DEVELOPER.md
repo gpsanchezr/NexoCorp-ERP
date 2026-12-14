@@ -1,12 +1,12 @@
 # NexoCorp — Manual del Desarrollador
 
-Este documento describe el estado **real y verificado** del proyecto (build limpio con `npx tsc --noEmit` y `npm run build`, sin mocks residuales en las páginas que se describen como "reales"). Si algo de lo que sigue deja de ser cierto, es que el código avanzó y este archivo quedó desactualizado — corrígelo en el mismo cambio que modifique el comportamiento.
+Este documento describe los flujos conectados a Supabase y sus límites actuales. Las operaciones privadas requieren sesión, configuración de Supabase y políticas RLS; la ruta `/catalogo` todavía usa productos de ejemplo si no hay sesión o falla la carga, por lo que no debe tratarse como catálogo público de un negocio.
 
 ## 1. Stack
 
-Next.js 14 (App Router) · TypeScript · Tailwind CSS · Supabase (PostgreSQL + Auth + Storage) · Google Gemini Vision · `@react-pdf/renderer`.
+Next.js 14 (App Router) · TypeScript · Tailwind CSS · Supabase (PostgreSQL + Auth + Storage) · Google Gemini Vision · `@react-pdf/renderer` · `fflate` para procesar ZIP en el navegador.
 
-No hay un store de datos simulados de respaldo: la app necesita Supabase configurado para funcionar.
+Las operaciones privadas necesitan Supabase configurado; no hay una base de datos local alternativa. La única excepción visible es `/catalogo`, que presenta productos de ejemplo si falta sesión o falla la consulta.
 
 ## 2. Puesta en marcha
 
@@ -57,6 +57,14 @@ Este patrón está en `stock/page.tsx`, `venta-rapida/page.tsx`, `fiados/page.ts
 
 El layout `app/app/layout.tsx` sí resuelve la identidad (`AppIdentity`: nombre, negocio, rol, avatar) **una vez, en el servidor**, y la pasa como prop a `AppShell` — por eso el header no repite esa consulta.
 
+### Imágenes de productos y Storage
+
+La subida individual y la carga ZIP usan el bucket `product-images` y guardan en `products.image_url` la URL pública que devuelve Supabase Storage. Las rutas comienzan con el `business_id` activo. La carga masiva añade el ID de producto como segundo segmento; no usa una service-role key.
+
+En `supabase/schema.sql` y `20260918_master_import_schema.sql`, el bucket está marcado como público para lectura. Las políticas `product_images_business_insert`, `product_images_business_update` y `product_images_business_delete` comprueban que la primera carpeta del objeto coincida con el `business_id` del perfil autenticado. La tabla `products` conserva además sus políticas RLS por negocio; la carga filtra tanto la búsqueda como la actualización por `business_id`.
+
+Los componentes de inventario y catálogo leen `image_url` directamente. `ProductImage` usa `next/image` con `unoptimized` para solicitar el URL público directamente (sin pasar por el optimizador de Next.js) y muestra un placeholder si la URL está vacía o falla. Las cargas crean nombres UUID nuevos, de modo que reemplazar una imagen normalmente produce un URL nuevo aunque Storage use `cacheControl: "3600"`.
+
 ### Sesión y middleware
 
 `src/middleware.ts` protege **todo** `/app/*` (antes solo protegía `/app/dashboard` — ver §6, Hallazgos de auditoría). Usa `@supabase/ssr` con `createServerClient` y refresca la sesión en cada request llamando a `supabase.auth.getUser()`, lo que dispara el callback `setAll` que reescribe las cookies.
@@ -97,6 +105,18 @@ En Auth, compara `auth.users.id` y `auth.users.email` con el perfil, además de 
 
 No reemplaces esto por llamadas sueltas desde el cliente (`insert` en `sales`, luego `insert` en `sale_items`, luego `update` en `products`) — eso es exactamente el bug que esta función resuelve.
 
+### Resolución del nombre de cliente
+
+La tabla activa `public.customers` utiliza `id`, `business_id`, `full_name`, `phone`, `email`, `city`, `category` y `created_at`.
+
+- Venta Rápida busca/crea el cliente con `full_name`, `phone` y `email`, y pasa su `id` a `register_sale_transaction`.
+- El buscador de ventas consulta `customer:customers(full_name, phone, email)` y mapea `full_name` a `Sale.customer.name`. La exportación CSV utiliza esa misma etiqueta y escapa comillas/comas correctamente.
+- El recibo visual y el PDF no vuelven a consultar Supabase: imprimen el cliente que trae el objeto `Sale`. Por eso el historial solo puede recuperar el nombre si `sales.customer_id` sigue relacionado con `customers`.
+- La etiqueta es **Consumidor final** cuando no hay `customer_id`, y **Cliente no encontrado** cuando hay ID pero falta la relación o el nombre. Si `customers.full_name` contiene `CLI-001`, se mostrará ese valor literal; no existe una conversión fiable automática.
+- Fiados también consulta y escribe `full_name`. La importación de clientes prioriza `full_name`/`nombre_completo`; la importación de ventas solo acepta un `customer_id` UUID. Si el origen usa un código externo, conserva una correspondencia verificable antes de importar o repara el vínculo desde la fuente original.
+
+La migración `20260923_customer_full_name_alignment.sql` adapta instalaciones con la columna histórica `name` y añade `city`/`category` si faltan. Renombra `name` solo cuando todavía no existe `full_name`; no sobrescribe nombres ni convierte códigos.
+
 ## 5. Por qué hay dos archivos de esquema (y cuál manda)
 
 `schema.sql` (original) y `20260918_master_import_schema.sql` (posterior) nombran algunas columnas distinto para los mismos conceptos:
@@ -129,9 +149,33 @@ Si agregas una página nueva que toque `products`, `purchases` o `operating_expe
 
 ### Carga masiva de imágenes de productos
 
-`bulk-product-image-upload.tsx` procesa un ZIP con `manifest.csv` en la raíz y extrae solo los archivos referenciados. Cada fila usa `sku` o, si está vacío, el nombre exacto; todas las búsquedas y actualizaciones filtran por el `business_id` activo. Las imágenes se guardan bajo `product-images/{business_id}/...` y `image_url` recibe su URL pública. Los límites son 5 MB por imagen, 1 MB para el manifiesto y 100 MB para el ZIP y el total de imágenes descomprimidas.
+`src/components/dashboard/bulk-product-image-upload.tsx` procesa el ZIP en el navegador con `fflate`; PapaParse lee el CSV. La plantilla descargable contiene:
 
-No requiere `SUPABASE_SERVICE_ROLE_KEY`: usa la sesión autenticada del navegador. Verifica que el bucket `product-images` exista como público, que Storage permita insertar objetos solo cuando la primera carpeta coincide con el negocio del perfil y que RLS permita actualizar `products` del mismo negocio. La subida individual de `ImageUploader` sigue usando ese bucket y esas políticas.
+```csv
+sku,name,filename
+REEMPLAZAR-SKU,,imagenes/producto-sku.jpg
+,Nombre exacto del producto,imagenes/producto-sin-sku.png
+```
+
+`manifest.csv` debe estar en la raíz del ZIP. Cada fila requiere `filename` y al menos `sku` o `name`; si `sku` no está vacío, se busca por SKU, de lo contrario se usa el nombre exacto. `filename` debe coincidir con una ruta dentro del ZIP (por ejemplo, `imagenes/producto-sku.jpg`). Se admiten JPG/JPEG, PNG y WebP; además de la extensión, se comprueba la firma del contenido.
+
+Límites implementados: ZIP de hasta 100 MB, manifiesto de hasta 1 MB, 5 MB por imagen y 100 MB en total descomprimido. Solo se extraen los archivos referenciados, y los nombres de ruta que intentan salir del ZIP se rechazan. Se aceptan entradas ZIP sin compresión o con DEFLATE.
+
+Cada fila se procesa por separado: un producto no encontrado, archivo faltante, formato inválido o error de Storage se agrega al resumen y no cancela las demás filas. La búsqueda de producto filtra por `business_id`; el objeto se guarda en `product-images/{business_id}/{product_id}/{uuid}.{ext}` y la actualización de `image_url` vuelve a filtrar por ID y negocio. El botón está disponible para `owner` en Inventario. La subida individual de `ImageUploader` conserva su propio flujo y la misma carpeta de negocio.
+
+No requiere `SUPABASE_SERVICE_ROLE_KEY`: usa la sesión autenticada del navegador. Para validar una instalación, comprueba el bucket público `product-images`, las políticas Storage mencionadas arriba y las políticas RLS de lectura/actualización de `products`. Una URL pública solo funciona si el objeto existe y la columna `image_url` apunta al URL correcto.
+
+### Verificación manual de clientes, ventas e imágenes
+
+En staging, con dos negocios de prueba:
+
+1. Importa o crea un cliente con nombre real y verifica que `/app/clientes` lo muestre desde `full_name`.
+2. Registra una venta con cliente; comprueba el nombre en `/app/ventas`, descarga el CSV y revisa el recibo/PDF inmediato. Registra además una venta sin cliente y verifica el fallback **Consumidor final**.
+3. Prueba una fila con `customer_id` inexistente y confirma **Cliente no encontrado**. No interpretes un `CLI-001` almacenado como si fuera el nombre real.
+4. Como `owner`, importa un ZIP con una fila válida y una fila deliberadamente inválida. Verifica el conteo de éxitos/errores, la miniatura en Inventario y la vista previa del catálogo autenticada.
+5. Inspecciona `products.image_url` y abre el URL público. Confirma que el objeto está bajo la carpeta del negocio correcto y que el segundo negocio no puede actualizarlo.
+
+La ruta `/catalogo` no ofrece actualmente lectura pública de productos por negocio: sin sesión muestra datos de ejemplo. No habilites un `SELECT` anónimo general sobre `products`; una tienda pública requiere una política explícita de publicación y una selección de campos no sensibles.
 
 ## 7. Escáner de Facturas (Gemini Vision)
 
@@ -145,13 +189,14 @@ Tres roles: `owner`, `admin`, `cashier` (constraint de base de datos corregida e
 
 ## 9. Lo que SÍ está conectado a datos reales
 
-Auth (login/registro/recuperar contraseña) · Dashboard financiero · Stock/Inventario (con Guardián de Incompatibilidades y fotos) · Venta Rápida (transaccional, con cambio) · Escáner de Facturas (Gemini real) · Fiados · Clientes · Caja & DIAN · Configuración (avatar y gestión segura del equipo) · Catálogo público · Importador maestro de Excel.
+Auth (login/registro/recuperar contraseña) · Dashboard financiero · Stock/Inventario (con Guardián de Incompatibilidades y fotos) · Venta Rápida (transaccional, con cambio) · Escáner de Facturas (Gemini real) · Fiados · Clientes · Caja & DIAN · Configuración (avatar y gestión segura del equipo) · importación maestra de Excel · carga masiva ZIP. El catálogo autenticado lee productos del negocio; el acceso público por negocio aún no está implementado.
 
 ## 10. Lo que falta — no está construido, no lo des por hecho
 
 - **Motor de Inteligencia Financiera / Analítica con IA** (`/api/ai/analyze-report`, `/app/app/analitica-ia`): no existe ningún archivo todavía.
 - **Offline-first real** (IndexedDB/Dexie + cola de sincronización `useSyncQueue`): no existe. El Service Worker actual (`public/sw.js`) solo cachea recursos estáticos del mismo origen por seguridad (ver nota abajo) — nunca cacheó ni cacheará datos de Supabase.
 - **Capacitor / app nativa instalable**: cero archivos (`capacitor.config.ts`, `android/`, `ios/` no existen). Ver manual de usuario para la opción PWA ("Agregar a pantalla de inicio"), que sí funciona hoy y no requiere nada de esto.
+- **Catálogo público por negocio**: `/catalogo` usa datos de ejemplo sin sesión o si falla la carga. No hay un modelo de publicación ni una política anónima filtrada por negocio.
 
 ## 11. Seguridad — hallazgos corregidos en esta auditoría
 
@@ -170,3 +215,7 @@ Auth (login/registro/recuperar contraseña) · Dashboard financiero · Stock/Inv
 **El escáner de facturas da 404** → el modelo de Gemini se retiró. Ver §7.
 
 **Una venta no descontó stock** → revisa que la migración `20260921` esté corrida; sin la función `register_sale_transaction`, la llamada RPC falla completa (por diseño — es mejor que falle entera a que descuente a medias).
+
+**La tabla muestra `CLI-001`** → revisa `public.customers.full_name`. Ese es el valor almacenado; corrígelo solo a partir de una fuente de datos verificada. Si en cambio muestra “Consumidor final”, comprueba `sales.customer_id`: las ventas importadas con un código no UUID quedan sin relación.
+
+**La imagen no aparece** → revisa que `products.image_url` no sea `NULL`, que use el URL público del bucket `product-images` y que el objeto exista bajo la carpeta del `business_id`. Los datos de catálogo que ve una persona sin sesión son ejemplos, no el inventario real.
