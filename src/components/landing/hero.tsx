@@ -1,18 +1,35 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Container } from "./container";
 
 export function Hero() {
   return (
-    <section id="inicio" className="w-full bg-[#071327] px-6 py-12 md:py-16 lg:py-20">
-      <Container className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-12">
-        <div className="max-w-[650px]">
-          <h1 className="text-[2.8rem] font-extrabold leading-[0.96] text-white sm:text-[3.4rem] lg:text-[4.6rem]">
-            Organiza tu inventario, automatiza tus facturas y evita multas de la DIAN sin enredos.
+    <section
+      id="inicio"
+      className="relative isolate flex min-h-[calc(100svh-8rem)] w-full items-center overflow-hidden bg-[#071327] px-6 py-12 md:min-h-[calc(100svh-5rem)]"
+    >
+      <Image
+        src="/images/imagen_pc_celular.jpg"
+        alt=""
+        fill
+        priority
+        sizes="100vw"
+        className="origin-right scale-[0.94] object-cover object-[72%_center] brightness-[0.72] md:scale-[0.9] md:object-[68%_center] lg:object-right"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-gradient-to-r from-[#071327] via-[#071327]/85 to-[#071327]/20"
+      />
+
+      <Container className="relative z-10 mx-auto w-full max-w-7xl">
+        <div className="max-w-3xl">
+          <h1 className="text-4xl font-extrabold leading-tight text-white sm:text-5xl md:text-6xl lg:text-7xl">
+            Gestiona, vende y factura sin complicaciones.
           </h1>
 
-          <p className="mt-6 max-w-[620px] text-base text-gray-300 md:text-lg">
+          <p className="mt-6 max-w-[620px] text-base text-white/85 md:text-lg">
             El ERP y POS en la nube para negocios locales. Fácil, rápido y seguro.
           </p>
 
@@ -31,16 +48,8 @@ export function Hero() {
               </Link>
             </Button>
 
-            <p className="mt-3 text-sm text-gray-300">Sin tarjeta de crédito</p>
+            <p className="mt-3 text-sm text-white/80">Sin tarjeta de crédito</p>
           </div>
-        </div>
-
-        <div className="w-full flex justify-center lg:justify-end items-center relative z-10">
-          <img 
-            src="/images/imagen_pc_celular.jpg" 
-            alt="NexoCorp ERP en PC y Celular" 
-            className="w-full max-w-[500px] lg:max-w-[650px] h-auto object-contain drop-shadow-2xl" 
-          />
         </div>
       </Container>
     </section>
