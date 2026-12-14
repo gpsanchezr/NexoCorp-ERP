@@ -30,6 +30,7 @@ type Product = { id: string; name: string; category: string; salePrice: number; 
 type CartLine = { product: Product; quantity: number };
 type Step = "carrito" | "cliente" | "recibo";
 type ProfileContext = { businessId: string; businessName: string; whatsappNumber: string; city: string };
+type SaleCustomer = { id: string; full_name: string; phone: string | null; email: string | null };
 
 function mapProduct(row: ProductRow): Product {
   return {
@@ -55,7 +56,6 @@ export default function VentaRapidaPage() {
   const [discountValue, setDiscountValue] = useState("");
   const [amountReceived, setAmountReceived] = useState("");
   const [customerName, setCustomerName] = useState("");
-  const [customerCedula, setCustomerCedula] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [completedSale, setCompletedSale] = useState<Sale | null>(null);
@@ -146,26 +146,46 @@ export default function VentaRapidaPage() {
     setCart((prev) => prev.filter((l) => l.product.id !== productId));
   }
 
-  async function findOrCreateCustomer(businessId: string): Promise<{ id: string } | null> {
-    if (!customerName.trim()) return null;
+  async function findOrCreateCustomer(businessId: string): Promise<SaleCustomer | null> {
+    const fullName = customerName.trim();
+    const phone = customerPhone.trim();
+    const email = customerEmail.trim();
 
-    if (customerCedula.trim() || customerPhone.trim()) {
-      let query = supabase.from("customers").select("id").eq("business_id", businessId);
-      query = customerCedula.trim() ? query.eq("cedula_nit", customerCedula.trim()) : query.eq("phone", customerPhone.trim());
-      const { data: existing } = await query.limit(1).maybeSingle();
+    if (phone) {
+      const { data: existing, error } = await supabase
+        .from("customers")
+        .select("id, full_name, phone, email")
+        .eq("business_id", businessId)
+        .eq("phone", phone)
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
       if (existing) return existing;
     }
+
+    if (email) {
+      const { data: existing, error } = await supabase
+        .from("customers")
+        .select("id, full_name, phone, email")
+        .eq("business_id", businessId)
+        .eq("email", email)
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      if (existing) return existing;
+    }
+
+    if (!fullName) return null;
 
     const { data: created, error } = await supabase
       .from("customers")
       .insert({
         business_id: businessId,
-        name: customerName.trim(),
-        cedula_nit: customerCedula.trim() || null,
-        phone: customerPhone.trim() || null,
-        email: customerEmail.trim() || null,
+        full_name: fullName,
+        phone: phone || null,
+        email: email || null,
       })
-      .select("id")
+      .select("id, full_name, phone, email")
       .single();
     if (error) throw error;
     return created;
@@ -209,8 +229,12 @@ export default function VentaRapidaPage() {
         businessId: context.businessId,
         receiptNumber: saleRow.receipt_number,
         customerId: customer?.id,
-        customer: customerName.trim()
-          ? { name: customerName.trim(), cedulaNit: customerCedula || undefined, phone: customerPhone || undefined, email: customerEmail || undefined }
+        customer: customer
+          ? {
+              name: customer.full_name,
+              phone: customer.phone ?? undefined,
+              email: customer.email ?? undefined,
+            }
           : undefined,
         items: cart.map((l, i) => ({
           id: `${saleRow.id}-${i}`,
@@ -244,7 +268,6 @@ export default function VentaRapidaPage() {
     setDiscountValue("");
     setAmountReceived("");
     setCustomerName("");
-    setCustomerCedula("");
     setCustomerPhone("");
     setCustomerEmail("");
     setCompletedSale(null);
@@ -435,17 +458,13 @@ export default function VentaRapidaPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="c-cedula">Cédula</Label>
-                <Input id="c-cedula" value={customerCedula} onChange={(e) => setCustomerCedula(e.target.value)} placeholder="1.045.678.901" />
-              </div>
-              <div className="space-y-1.5">
                 <Label htmlFor="c-phone">Teléfono</Label>
                 <Input id="c-phone" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="573001234567" />
               </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="c-email">Correo</Label>
-              <Input id="c-email" type="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="cliente@correo.com" />
+              <div className="space-y-1.5">
+                <Label htmlFor="c-email">Correo</Label>
+                <Input id="c-email" type="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="cliente@correo.com" />
+              </div>
             </div>
           </Card>
 

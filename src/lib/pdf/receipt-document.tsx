@@ -95,6 +95,8 @@ const styles = StyleSheet.create({
 
 export function ReceiptDocument({ sale, business }: { sale: Sale; business: Business }) {
   const sector = getSector(business.sector);
+  const customerLabel =
+    sale.customer?.name?.trim() || (sale.customerId ? "Cliente no encontrado" : "Consumidor final");
 
   return (
     <Document title={`Recibo ${sale.receiptNumber} - ${business.name}`}>
@@ -116,17 +118,12 @@ export function ReceiptDocument({ sale, business }: { sale: Sale; business: Busi
           </View>
         </View>
 
-        {sale.customer && (
-          <View style={styles.section}>
-            <Text style={styles.sectionLabel}>Cliente</Text>
-            <Text style={styles.customerLine}>{sale.customer.name}</Text>
-            {sale.customer.cedulaNit && (
-              <Text style={styles.customerLine}>C.C./NIT: {sale.customer.cedulaNit}</Text>
-            )}
-            {sale.customer.phone && <Text style={styles.customerLine}>Tel: {sale.customer.phone}</Text>}
-            {sale.customer.email && <Text style={styles.customerLine}>{sale.customer.email}</Text>}
-          </View>
-        )}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Cliente</Text>
+          <Text style={styles.customerLine}>{customerLabel}</Text>
+          {sale.customer?.phone && <Text style={styles.customerLine}>Tel: {sale.customer.phone}</Text>}
+          {sale.customer?.email && <Text style={styles.customerLine}>{sale.customer.email}</Text>}
+        </View>
 
         <View style={styles.table}>
           <View style={styles.tableRowHeader}>

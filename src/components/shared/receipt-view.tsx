@@ -20,6 +20,8 @@ export function ReceiptView({
 }) {
   const [generating, setGenerating] = useState(false);
   const sector = getSector(business.sector);
+  const customerLabel =
+    sale.customer?.name?.trim() || (sale.customerId ? "Cliente no encontrado" : "Consumidor final");
 
   async function handleDownloadPdf() {
     setGenerating(true);
@@ -69,14 +71,14 @@ export function ReceiptView({
           </div>
         </div>
 
-        {sale.customer && (
-          <div className="border-b border-ink-100 px-5 py-3 text-sm text-ink-600">
-            <p className="font-semibold text-ink-800">{sale.customer.name}</p>
+        <div className="border-b border-ink-100 px-5 py-3 text-sm text-ink-600">
+          <p className="font-semibold text-ink-800">{customerLabel}</p>
+          {sale.customer && (
             <p className="text-xs text-ink-400">
-              {[sale.customer.cedulaNit, sale.customer.phone, sale.customer.email].filter(Boolean).join(" · ")}
+              {[sale.customer.phone, sale.customer.email].filter(Boolean).join(" · ")}
             </p>
-          </div>
-        )}
+          )}
+        </div>
 
         <div className="p-5">
           <div className="space-y-2.5">

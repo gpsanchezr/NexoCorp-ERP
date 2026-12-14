@@ -15,18 +15,39 @@ type SaleRow = {
   business_id: string;
   receipt_number: string;
   customer_id?: string | null;
+  customer:
+    | {
+        full_name: string | null;
+        phone: string | null;
+        email: string | null;
+      }
+    | {
+        full_name: string | null;
+        phone: string | null;
+        email: string | null;
+      }[]
+    | null;
   total_amount?: number | string | null;
   created_at?: string | null;
   created_offline?: boolean | null;
 };
 
 function mapSale(row: SaleRow): Sale {
+  const customer = Array.isArray(row.customer) ? row.customer[0] : row.customer;
+  const customerName = customer?.full_name?.trim();
+
   return {
     id: row.id,
     businessId: row.business_id,
     receiptNumber: row.receipt_number,
     customerId: row.customer_id ?? undefined,
-    customer: undefined,
+    customer: customerName
+      ? {
+          name: customerName,
+          phone: customer?.phone ?? undefined,
+          email: customer?.email ?? undefined,
+        }
+      : undefined,
     items: [],
     discountType: "none",
     discountValue: 0,
@@ -37,12 +58,26 @@ function mapSale(row: SaleRow): Sale {
   };
 }
 
+function getCustomerLabel(sale: Sale): string {
+  return sale.customer?.name?.trim() || (sale.customerId ? "Cliente no encontrado" : "Consumidor final");
+}
+
+function csvCell(value: string | number): string {
+  return `"${String(value).replace(/"/g, '""')}"`;
+}
+
 function exportSalesToCsv(sales: Sale[]) {
-  const header = "Recibo,Cliente,Cedula,Total,Fecha\n";
-  const rows = sales
-    .map((s) => [s.receiptNumber, s.customer?.name ?? "Consumidor final", s.customer?.cedulaNit ?? "", s.totalAmount, formatDate(s.createdAt)].join(","))
-    .join("\n");
-  const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+  const rows = [
+    ["Recibo", "Cliente", "Total", "Fecha"],
+    ...sales.map((sale) => [
+      sale.receiptNumber,
+      getCustomerLabel(sale),
+      sale.totalAmount,
+      formatDate(sale.createdAt),
+    ]),
+  ];
+  const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -87,7 +122,7 @@ export function BuscadorVentas() {
 
         const { data: rows, error: salesError } = await supabase
           .from("sales")
-          .select("*")
+          .select("id, business_id, receipt_number, customer_id, total_amount, created_at, created_offline, customer:customers(full_name, phone, email)")
           .eq("business_id", profile.business_id)
           .order("created_at", { ascending: false });
 
@@ -167,7 +202,7 @@ export function BuscadorVentas() {
               {filtered.slice(0, 12).map((sale) => (
                 <TableRow key={sale.id}>
                   <TableCell className="font-medium text-ink-800">{sale.receiptNumber}</TableCell>
-                  <TableCell>{sale.customer?.name ?? "Consumidor final"}</TableCell>
+                  <TableCell>{getCustomerLabel(sale)}</TableCell>
                   <TableCell className="font-semibold">{formatCOP(sale.totalAmount)}</TableCell>
                   <TableCell>{formatDate(sale.createdAt)}</TableCell>
                   <TableCell>
